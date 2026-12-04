@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ProLocBrain: protein, cell type, brain location</title>
+    <meta name="description" content="Link a protein's AlphaFold structure to the brain cell types that express it and to where its gene is expressed in a high-resolution MNI152 brain." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><circle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%23ff4d6a%22/><circle cx=%2232%22 cy=%2232%22 r=%2212%22 fill=%22%230b1220%22/></svg>" />
+  </head>
+  <body>
+    <div class="pl-app">
+      <aside class="pl-panel pl-left" aria-label="Controls">
+        <header class="pl-brand">
+          <div class="pl-logo" aria-hidden="true"></div>
+          <div>
+            <div class="pl-title">ProLocBrain</div>
+            <div class="pl-sub">protein → cell type → location</div>
+          </div>
+        </header>
+
+        <section class="pl-sec">
+          <label class="pl-h" for="gene-input">Gene or protein</label>
+          <div class="pl-search">
+            <input id="gene-input" type="search" placeholder="e.g. SNCA, MAPT, DRD2…" autocomplete="off" spellcheck="false" />
+            <ul id="gene-list" class="pl-suggest" role="listbox" hidden></ul>
+          </div>
+          <div id="gene-chips" class="pl-chips"></div>
+        </section>
+
+        <section class="pl-sec">
+          <div class="pl-h">Colour the brain by</div>
+          <div class="pl-seg" role="radiogroup" id="mode-seg">
+            <button data-mode="anatomy" class="on" role="radio" aria-checked="true">Anatomy</button>
+            <button data-mode="regions" role="radio" aria-checked="false">Expression · regions</button>
+            <button data-mode="smooth" role="radio" aria-checked="false">Expression · smooth</button>
+          </div>
+          <div id="legend" class="pl-legend" hidden>
+            <div class="pl-legend-bar"></div>
+            <div class="pl-legend-ends"><span id="legend-lo"></span><span>z = 0</span><span id="legend-hi"></span></div>
+            <div class="pl-hint">Mean within-donor z-score of Allen Human Brain Atlas microarray expression.</div>
+          </div>
+          <label class="pl-check"><input type="checkbox" id="opt-pooled" checked /> Pool hemispheres <span class="pl-hint">(only 2 of 6 donors have right-hemisphere samples)</span></label>
+          <label class="pl-check"><input type="checkbox" id="opt-samples" /> Show tissue samples</label>
+        </section>
+
+        <section class="pl-sec">
+          <div class="pl-h">Show</div>
+          <label class="pl-check"><input type="checkbox" data-part="lh" checked /> Left hemisphere</label>
+          <label class="pl-check"><input type="checkbox" data-part="rh" checked /> Right hemisphere</label>
+          <label class="pl-check"><input type="checkbox" data-part="cerebellum" checked /> Cerebellum</label>
+          <label class="pl-check"><input type="checkbox" data-part="brainstem" checked /> Brainstem</label>
+          <label class="pl-check"><input type="checkbox" id="opt-deep" checked /> Deep nuclei</label>
+          <label class="pl-slider"><span>Surface opacity</span><input type="range" id="opt-opacity" min="0.08" max="1" step="0.01" value="1" /><output></output></label>
+        </section>
+
+        <section class="pl-sec">
+          <div class="pl-h">Cut plane</div>
+          <div class="pl-seg pl-seg-sm" id="slice-seg">
+            <button data-axis="none" class="on">Off</button>
+            <button data-axis="x">Sagittal</button>
+            <button data-axis="y">Coronal</button>
+            <button data-axis="z">Axial</button>
+          </div>
+          <label class="pl-slider" id="slice-row" hidden><span>Position</span><input type="range" id="slice-pos" min="-80" max="80" step="0.5" value="0" /><output></output></label>
+          <label class="pl-check" id="slice-flip-row" hidden><input type="checkbox" id="slice-flip" /> Flip side</label>
+        </section>
+
+        <section class="pl-sec">
+          <div class="pl-h">View</div>
+          <div class="pl-views">
+            <button data-view="left">L</button><button data-view="right">R</button>
+            <button data-view="anterior">A</button><button data-view="posterior">P</button>
+            <button data-view="superior">S</button><button data-view="inferior">I</button>
+            <button id="btn-shot" title="Save a PNG of the current view">PNG</button>
+          </div>
+          <p class="pl-hint">Click the brain to place the probe. Arrows, PgUp/PgDn move it; W/S insert or withdraw along the blade (Shift = fine).</p>
+        </section>
+
+        <footer class="pl-foot" id="sources"></footer>
+      </aside>
+
+      <main class="pl-stage" id="stage">
+        <div class="pl-overlay">
+          <div id="tip-label" class="pl-tip-label" hidden></div>
+          <div id="hover-label" class="pl-hover" hidden></div>
+        </div>
+        <div id="loading" class="pl-loading">
+          <div class="pl-loading-title">Loading the brain</div>
+          <div class="pl-progress"><div id="progress-bar"></div></div>
+          <div id="loading-detail" class="pl-hint"></div>
+        </div>
+        <div id="chain" class="pl-chain" aria-live="polite"></div>
+      </main>
+
+      <aside class="pl-panel pl-right" aria-label="Details">
+        <section class="pl-card" id="probe-card">
+          <div class="pl-chip" id="probe-group"></div>
+          <div class="pl-region" id="probe-region">Click the brain to place the probe</div>
+          <div class="pl-meta" id="probe-meta"></div>
+          <p class="pl-info" id="probe-info"></p>
+          <div id="probe-expr" class="pl-expr" hidden></div>
+        </section>
+
+        <section class="pl-card" id="protein-card" hidden>
+          <div class="pl-card-h"><span>Protein</span><a id="protein-link" target="_blank" rel="noopener"></a></div>
+          <div class="pl-region pl-protein-name" id="protein-name"></div>
+          <div class="pl-meta" id="protein-meta"></div>
+          <div class="pl-molstar" id="molstar-host"><div class="pl-molstar-msg" id="molstar-msg">Loading AlphaFold model…</div></div>
+          <div class="pl-plddt" aria-hidden="true">
+            <span style="--c:#0053d6">&gt;90</span><span style="--c:#65cbf3">70–90</span><span style="--c:#ffdb13">50–70</span><span style="--c:#ff7d45">&lt;50</span>
+            <em>pLDDT</em>
+          </div>
+          <p class="pl-info pl-clamp" id="protein-function"></p>
+          <div class="pl-tags" id="protein-tags"></div>
+        </section>
+
+        <section class="pl-card" id="cells-card" hidden>
+          <div class="pl-card-h"><span>Brain cell types</span><button class="pl-link" id="cells-more">Show all</button></div>
+          <p class="pl-hint">Single-nucleus RNA (nCPM). Click a cell type to light up where it lives.</p>
+          <div id="cells" class="pl-bars"></div>
+          <div id="cells-focus" class="pl-focus" hidden></div>
+        </section>
+
+        <section class="pl-card" id="regions-card" hidden>
+          <div class="pl-card-h"><span>Highest and lowest regions</span></div>
+          <div id="regions" class="pl-ranks"></div>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
