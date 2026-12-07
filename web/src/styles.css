@@ -113,6 +113,7 @@ input[type=range] { width: 100%; }
 .pl-expr .title { grid-column: 1 / -1; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #b9c7da; }
 
 .pl-molstar { position: relative; height: 260px; margin: 10px -4px 6px; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.pl-molstar-host { position: absolute; inset: 0; }
 .pl-molstar-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); z-index: 1; pointer-events: none; padding: 20px; text-align: center; }
 .pl-molstar .msp-plugin { background: #000; }
 .pl-plddt { display: flex; gap: 8px; font-size: 11px; color: var(--dim); align-items: center; }

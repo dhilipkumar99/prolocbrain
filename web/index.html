@@ -105,7 +105,8 @@
           <div class="pl-card-h"><span>Protein</span><a id="protein-link" target="_blank" rel="noopener"></a></div>
           <div class="pl-region pl-protein-name" id="protein-name"></div>
           <div class="pl-meta" id="protein-meta"></div>
-          <div class="pl-molstar" id="molstar-host"><div class="pl-molstar-msg" id="molstar-msg">Loading AlphaFold model…</div></div>
+          <!-- Mol* replaces everything inside its host, so the message must stay a sibling, not a child. -->
+          <div class="pl-molstar"><div class="pl-molstar-host" id="molstar-host"></div><div class="pl-molstar-msg" id="molstar-msg">Loading AlphaFold model…</div></div>
           <div class="pl-plddt" aria-hidden="true">
             <span style="--c:#0053d6">&gt;90</span><span style="--c:#65cbf3">70–90</span><span style="--c:#ffdb13">50–70</span><span style="--c:#ff7d45">&lt;50</span>
             <em>pLDDT</em>
