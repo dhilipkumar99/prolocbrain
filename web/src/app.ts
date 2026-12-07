@@ -42,6 +42,7 @@ export class App {
   private structure: StructureView;
   private recolorQueued = false;
   private geneRequest = 0;
+  private urlTimer = 0;
 
   constructor(private readonly viewer: Viewer, private readonly atlas: Atlas) {
     this.structure = new StructureView($('#molstar-host'));
@@ -68,7 +69,8 @@ export class App {
     }
     this.probeChanged();
     const g = url.searchParams.get('gene');
-    if (g) await this.selectGene(g.toUpperCase() === g ? g : g.toUpperCase());
+    // A shared link's explicit probe position wins over the gene's top region.
+    if (g) await this.selectGene(g.toUpperCase() === g ? g : g.toUpperCase(), !url.searchParams.has('mni'));
   }
 
   // ---------------------------------------------------------------- controls ----
@@ -263,7 +265,8 @@ export class App {
     });
   }
 
-  async selectGene(symbol: string): Promise<void> {
+  /** Load a gene and, unless told otherwise, send the probe to the region that expresses it most. */
+  async selectGene(symbol: string, moveProbe = true): Promise<void> {
     const req = ++this.geneRequest;
     const input = $<HTMLInputElement>('#gene-input');
     input.value = symbol;
@@ -291,6 +294,14 @@ export class App {
     this.renderCells();
     this.renderRegions();
     this.probeChanged();
+    const top = this.layer.ranked(3)[0];
+    if (moveProbe && top) this.flyToRegion(top.key);
+  }
+
+  private flyToRegion(key: string): void {
+    const labels = this.atlas.byKey.get(key) ?? [];
+    const target = labels.find((l) => l.side === 'L') ?? labels[0];
+    if (target?.centroid.length === 3) this.viewer.flyProbeTo(target.centroid as Vec3, () => this.probeChanged());
   }
 
   private probeChanged(): void {
@@ -314,6 +325,13 @@ export class App {
     tipLabel.style.borderColor = r.label.color;
     this.renderProbeExpression();
     this.renderChain();
+    // Browsers rate-limit replaceState (Safari throws), so write the URL once the probe settles.
+    clearTimeout(this.urlTimer);
+    this.urlTimer = window.setTimeout(() => this.syncUrl(), 250);
+  }
+
+  private syncUrl(): void {
+    const tip = this.viewer.probeTip();
     const url = new URL(location.href);
     url.searchParams.set('mni', tip.map((v) => v.toFixed(1)).join(','));
     if (this.gene) url.searchParams.set('gene', this.gene.symbol); else url.searchParams.delete('gene');
@@ -448,10 +466,7 @@ export class App {
     $('#regions').innerHTML = `<div class="pl-sep">Highest</div>${top.map((r) => row(r.key, r.stat)).join('')}<div class="pl-sep">Lowest</div>${bottom.map((r) => row(r.key, r.stat)).join('')}`;
     $('#regions').onclick = (e) => {
       const b = (e.target as HTMLElement).closest('button[data-key]') as HTMLButtonElement | null;
-      if (!b) return;
-      const labels = this.atlas.byKey.get(b.dataset.key!) ?? [];
-      const target = labels.find((l) => l.side === 'L') ?? labels[0];
-      if (target?.centroid.length === 3) this.viewer.flyProbeTo(target.centroid as Vec3, () => this.probeChanged());
+      if (b) this.flyToRegion(b.dataset.key!);
     };
   }
 

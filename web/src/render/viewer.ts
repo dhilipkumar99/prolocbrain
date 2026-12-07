@@ -70,6 +70,8 @@ export class Viewer {
   private trajectory: THREE.Line;
   private clock = new THREE.Clock();
   private tween: { update: (t: number) => boolean } | null = null;
+  /** Probe flight, separate from the camera tween so neither interrupts the other. */
+  private probeTween: { update: (t: number) => boolean } | null = null;
   private readonly raycaster = new THREE.Raycaster();
   onFrame: (dt: number) => void = () => {};
 
@@ -135,6 +137,7 @@ export class Viewer {
   private frame(): void {
     const dt = this.clock.getDelta();
     if (this.tween && !this.tween.update(dt)) this.tween = null;
+    if (this.probeTween && !this.probeTween.update(dt)) this.probeTween = null;
     this.controls.update();
     this.scalpel.pulse(this.clock.elapsedTime);
     this.onFrame(dt);
@@ -347,6 +350,7 @@ export class Viewer {
   // ------------------------------------------------------------------ probe ----
 
   setProbe(tip: Vec3, approach?: THREE.Vector3): void {
+    this.probeTween = null; // a manual move wins over a flight in progress
     this.scalpel.group.visible = true;
     this.scalpel.tip.set(tip[0], tip[1], tip[2]);
     if (approach) this.scalpel.setApproach(approach);
@@ -360,6 +364,7 @@ export class Viewer {
 
   /** Move along the blade: positive = deeper. */
   insert(mm: number): void {
+    this.probeTween = null;
     this.scalpel.tip.addScaledVector(this.scalpel.approach, -mm);
     this.updateTrajectory();
   }
@@ -384,7 +389,7 @@ export class Viewer {
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
     let t = 0;
     let phase = 0;
-    this.tween = {
+    this.probeTween = {
       update: (dt) => {
         t += dt / (phase === 0 ? 0.6 : 1.2);
         const k = ease(Math.min(1, t));
